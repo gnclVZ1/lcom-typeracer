@@ -51,6 +51,9 @@ int draw_element_scaled(xpm_row_t *pixmap, uint16_t x, uint16_t y, float scale);
 
 void vg_draw_content(); 
 
+/* Copies the buffer to the screen with a sprite on top. Colour 0 is transparent. */
+void vg_draw_content_with_cursor(const uint8_t *sprite, int x, int y, int width, int height);
+
 int clearScreen();
 
 //TEMP

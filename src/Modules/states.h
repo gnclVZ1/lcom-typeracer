@@ -21,7 +21,7 @@ typedef struct {
 
 
 
-MenuResult menu_state(uint8_t kbd_irq,uint8_t timer_irq);
-int game_state(GameConfig config ,uint8_t kbd_irq, uint8_t timer_irq);
+MenuResult menu_state(uint8_t kbd_irq, uint8_t timer_irq, uint8_t mouse_irq);
+int game_state(GameConfig config, uint8_t kbd_irq, uint8_t timer_irq, uint8_t mouse_irq);
 
 #endif

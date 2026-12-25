@@ -37,6 +37,16 @@ typedef struct {
 
 int (util_sys_inb)(int port, uint8_t *value);
 
+void get_mouse_position(int *x, int *y);
+
+void update_mouse_position(int dx, int dy);
+
+/* Handles one mouse interrupt. Moves the cursor when a packet is complete and
+   returns true when the left button has just been pressed. */
+bool mouse_update(void);
+
+int kbc_flush_out_buffer();
+
 int mouse_enable_info();
 
 void first_byte(struct packet *pp, bool *x_negative, bool *y_negative);

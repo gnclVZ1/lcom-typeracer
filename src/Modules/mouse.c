@@ -1,8 +1,8 @@
 #include "mouse.h"
+#include "vg.h"
 #include <stdbool.h>
 
 int mouse_id;
-uint8_t counter;
 bool error_reading = false;
 uint8_t mouse_byte;
 static state_t pattern_state = INIT; 
@@ -11,6 +11,9 @@ static int lineYlen = 0;
 bool draw_line_up = false;
 bool draw_line_down = false;
 bool draw_line_up_done = false;
+static int packet_index = 0;
+static int mouse_x = 400;
+static int mouse_y = 300;
 
 
 
@@ -154,45 +157,108 @@ int (mouse_unsubscribe_int)(){
   return 0;
 }
 
+// The keyboard and the mouse share the KBC output buffer. A byte is only taken
+// from it here when the status register says that it came from the mouse.
 void (mouse_ih)(void){
   uint8_t st_reg;
+  error_reading = true;
 
-  if(util_sys_inb(STATUS_REG ,&st_reg) != 0){
+  if(util_sys_inb(STATUS_REG, &st_reg) != 0){
     printf("ERROR READING STATUS_REG");
-    error_reading = true;
-    counter++;
     return;
   }
 
-  if((st_reg & PARITY_ERROR) != 0){
-    printf("PARITY ERROR\n");
-    error_reading = true;
-    counter++;
+  if((st_reg & OBF_ERROR) == 0 || (st_reg & AUX_ERROR) == 0){
     return;
   }
 
-  if((st_reg & TIMEOUT_ERROR) != 0){
-    printf("TIMEOUT ERROR\n");
-    error_reading = true;
-    counter++;
+  if(util_sys_inb(OUT_BUF, &mouse_byte) != 0){
+    printf("ERROR READING OUT_BUF");
     return;
   }
 
-  if((st_reg & OBF_ERROR) == 0){
-    printf("ERROR OUTPUT BUFFER EMPTY \n");
-    error_reading = true;
-    counter++;
+  if((st_reg & (PARITY_ERROR | TIMEOUT_ERROR)) != 0){
+    packet_index = 0;
     return;
   }
 
-  if(util_sys_inb(OUT_BUF ,&mouse_byte) != 0){
-    printf("ERROR READING STATUS_REG");
-    error_reading = true;
-    counter++;
-    return;
+  error_reading = false;
+}
+
+void get_mouse_position(int *x, int *y){
+  *x = mouse_x;
+  *y = mouse_y;
+}
+
+void update_mouse_position(int dx, int dy){
+  int max_x = get_horizontal_resolution() - 1;
+  int max_y = get_vertical_resolution() - 1;
+
+  mouse_x += dx;
+  mouse_y += dy;
+
+  // Keep the cursor inside the screen
+  if(mouse_x < 0) mouse_x = 0;
+  if(mouse_y < 0) mouse_y = 0;
+  if(mouse_x > max_x) mouse_x = max_x;
+  if(mouse_y > max_y) mouse_y = max_y;
+}
+
+bool mouse_update(void){
+  static struct packet pp;
+  static bool x_negative, y_negative;
+  static bool was_pressed = false;
+
+  mouse_ih();
+  if(error_reading){
+    return false;
   }
-  counter++;
-  tickdelay(micros_to_ticks(20 * 10000));
+
+  switch(packet_index){
+    case 0:
+      // Bit 3 is always set in the first byte, so anything else is out of step
+      if((mouse_byte & BYTE1_DEF) == 0){
+        return false;
+      }
+      first_byte(&pp, &x_negative, &y_negative);
+      packet_index = 1;
+      return false;
+    case 1:
+      second_byte(&pp, &x_negative);
+      packet_index = 2;
+      return false;
+    default:
+      third_byte(&pp, &y_negative);
+      packet_index = 0;
+      break;
+  }
+
+  if(!pp.x_ov && !pp.y_ov){
+    // The mouse counts upwards and the screen counts downwards
+    update_mouse_position(pp.delta_x, -pp.delta_y);
+  }
+
+  bool clicked = pp.lb && !was_pressed;
+  was_pressed = pp.lb;
+  return clicked;
+}
+
+int kbc_flush_out_buffer(){
+  uint8_t st_reg, discarded;
+
+  for(int attempts = 10; attempts > 0; attempts--){
+    if(util_sys_inb(STATUS_REG, &st_reg) != 0){
+      return 1;
+    }
+    if((st_reg & OBF_ERROR) == 0){
+      return 0;
+    }
+    if(util_sys_inb(OUT_BUF, &discarded) != 0){
+      return 1;
+    }
+    tickdelay(micros_to_ticks(20000));
+  }
+  return 0;
 }
 
 void mouse_check_event(struct packet *pp, event_type_t *event){

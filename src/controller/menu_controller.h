@@ -34,6 +34,7 @@ void init_menu(MenuState *menu);
 void update_menu(MenuState *menu, int direction);
 void draw_menu(MenuState *menu);
 GameConfig select_menu_item(MenuState *menu);
+int menu_item_at(MenuState *menu, int x, int y);
 GameConfig handle_menu_selection(const char *option);
 void draw_update(MenuState *menu);
 

@@ -478,7 +478,14 @@ int get_xpm_height(xpm_row_t const xpm[]) {
 
 
 void refresh_frame_buffer() {
-    vg_draw_content();
+    static uint8_t* cursor = NULL;
+    static uint16_t width = 0, height = 0;
+    int x, y;
+
+    if (cursor == NULL) cursor = read_pixmap((xpm_row_t *)mouse, &width, &height);
+
+    get_mouse_position(&x, &y);
+    vg_draw_content_with_cursor(cursor, x, y, width, height);
 }
 
 

@@ -2,7 +2,7 @@
 #include "states.h"
 #include "../view/draw_game.h"
 
-MenuResult menu_state(uint8_t kbd_irq, uint8_t timer_irq) {
+MenuResult menu_state(uint8_t kbd_irq, uint8_t timer_irq, uint8_t mouse_irq) {
 
   int r;
   message msg;
@@ -29,6 +29,19 @@ MenuResult menu_state(uint8_t kbd_irq, uint8_t timer_irq) {
         case HARDWARE:
           if (msg.m_notify.interrupts & timer_irq) {
             refresh_frame_buffer();
+          }
+
+          if ((msg.m_notify.interrupts & mouse_irq) && mouse_update()) {
+            int x, y;
+            get_mouse_position(&x, &y);
+
+            int item = menu_item_at(&menu, x, y);
+            if (item >= 0) {
+              menu.selected_index = item;
+              result.config = select_menu_item(&menu);
+              result.next_state = strcmp(result.config.difficulty, "exit") == 0 ? STATE_EXIT : STATE_GAME;
+              return result;
+            }
           }
 
           if (msg.m_notify.interrupts & kbd_irq) { // checks if interrupt comes from the subscribed device
@@ -94,7 +107,7 @@ MenuResult menu_state(uint8_t kbd_irq, uint8_t timer_irq) {
 }
 
 // timer / kbc
-int game_state(GameConfig config, uint8_t kbd_irq, uint8_t timer_irq) {
+int game_state(GameConfig config, uint8_t kbd_irq, uint8_t timer_irq, uint8_t mouse_irq) {
 
   char *sentence = NULL;
 
@@ -148,9 +161,9 @@ int game_state(GameConfig config, uint8_t kbd_irq, uint8_t timer_irq) {
   draw_sentence(sentence, 50, 100, "white");
   vg_draw_rectangle(260, 650, 500, 100, 15);
 
-  game_loop(kbd_irq, timer_irq, &config, &game_state);
+  game_loop(kbd_irq, timer_irq, mouse_irq, &config, &game_state);
 
-  end_game(&game_state,&config,kbd_irq, timer_irq);
+  end_game(&game_state, &config, kbd_irq, timer_irq, mouse_irq);
   
   return OK;
 }

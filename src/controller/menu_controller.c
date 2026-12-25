@@ -67,6 +67,26 @@ void draw_menu(MenuState *menu) {
 }
 
 
+// Index of the option drawn at this position, or -1. Text is drawn upwards from its y.
+int menu_item_at(MenuState *menu, int x, int y) {
+  int height = get_xpm_height(get_letter_sprite('A'));
+
+  for (int i = 0; i < menu->item_count; i++) {
+    Pixel start = menu->select_arrow.allPosition[i];
+    int end = start.x + 75; // The label starts 75 pixels after the arrow
+
+    for (const char *letter = menu->items[i].label; *letter != '\0'; letter++) {
+      const xpm_row_t *sprite = get_letter_sprite(*letter);
+      if (sprite != NULL)
+        end += get_xpm_width(sprite);
+    }
+
+    if (x >= start.x && x < end && y >= start.y - height && y < start.y)
+      return i;
+  }
+  return -1;
+}
+
 GameConfig select_menu_item(MenuState *menu) {
   return handle_menu_selection(menu->items[menu->selected_index].label);
 }

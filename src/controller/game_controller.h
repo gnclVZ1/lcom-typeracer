@@ -81,8 +81,8 @@ typedef struct {
 
 void start_game(GameConfig *config);
 void check_input(GameState *game_state);
-void game_loop(int8_t kbd_irq, int8_t timer_irq, GameConfig *config, GameState *game_state);
-void end_game(GameState *game_state, GameConfig *config, int8_t kbd_irq, int8_t timer_irq);
+void game_loop(int8_t kbd_irq, int8_t timer_irq, int8_t mouse_irq, GameConfig *config, GameState *game_state);
+void end_game(GameState *game_state, GameConfig *config, int8_t kbd_irq, int8_t timer_irq, int8_t mouse_irq);
 void display_phrase(const char *phrase);
 char* get_random_easy_phrase();
 char* get_random_hard_phrase();

@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include "../Modules/vg.h"
+#include "../Modules/mouse.h"
 #include "../Modules/sprites.h"
 
 

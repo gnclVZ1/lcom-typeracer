@@ -1,5 +1,7 @@
 #include "vg.h"
 
+#define CURSOR_MAX_SIZE 1024
+
 static vbe_mode_info_t modeInfo;
 static void *video_mem;
 static mmap_t mem_map;
@@ -214,6 +216,33 @@ int(vg_draw_rectangle)(uint16_t x, uint16_t y, uint16_t width, uint16_t height, 
 
 void vg_draw_content() {
   memcpy(video_mem, video_buffer, vram_size);
+}
+
+void vg_draw_content_with_cursor(const uint8_t *sprite, int x, int y, int width, int height) {
+  uint8_t *buffer = video_buffer;
+  uint8_t under[CURSOR_MAX_SIZE];
+  int x_res = get_horizontal_resolution();
+  int y_res = get_vertical_resolution();
+
+  if (sprite == NULL || get_bits_per_pixel() != 8 || width * height > CURSOR_MAX_SIZE) {
+    vg_draw_content();
+    return;
+  }
+
+  // The cursor is only in the buffer during the copy, so it never leaves a trail
+  for (int j = 0; j < height && y + j < y_res; j++)
+    for (int i = 0; i < width && x + i < x_res; i++) {
+      uint8_t *pixel = buffer + (y + j) * x_res + x + i;
+      under[j * width + i] = *pixel;
+      if (sprite[j * width + i] != 0)
+        *pixel = sprite[j * width + i];
+    }
+
+  vg_draw_content();
+
+  for (int j = 0; j < height && y + j < y_res; j++)
+    for (int i = 0; i < width && x + i < x_res; i++)
+      buffer[(y + j) * x_res + x + i] = under[j * width + i];
 }
 
 int clearScreen() {

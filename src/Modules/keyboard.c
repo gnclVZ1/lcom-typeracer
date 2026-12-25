@@ -102,6 +102,18 @@ int(kbc_read_status)(uint8_t *status) {
 }
 
 void(kbc_ih)() {
+  uint8_t status;
+
+  // Forget the last key, so that it is not repeated if there is nothing to read
+  kbc_data[0] = 0;
+  kbc_data[1] = 0;
+
+  if (kbc_read_status(&status) != OK || !(status & STATUS_OBF) || (status & STATUS_AUX)) {
+    // No data, or data that belongs to the mouse
+    err = ERROR;
+    return;
+  }
+
   err = kbc_read_cmd(kbc_data);
 }
 

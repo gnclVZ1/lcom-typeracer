@@ -55,6 +55,11 @@ int(proj_main_loop)(int argc, char *argv[]) {
     return ERROR;
   }
 
+  if (kbc_flush_out_buffer() != OK || mouse_enable_info() != OK) {
+    printf("Error enabling the mouse\n");
+    return ERROR;
+  }
+
   if (vg_init(0x105) == NULL) {
     printf("Error initializing graphics mode\n");
     return ERROR;
@@ -71,14 +76,19 @@ int(proj_main_loop)(int argc, char *argv[]) {
 
   while (state != STATE_EXIT) {
       if (state == STATE_MENU) {
-          MenuResult menu_result = menu_state(kbc_irq, timer_irq);
+          MenuResult menu_result = menu_state(kbc_irq, timer_irq, mouse_irq);
           state = menu_result.next_state;
           config = menu_result.config;
           
       } else if (state == STATE_GAME) {
-          game_state(config, kbc_irq, timer_irq);
+          game_state(config, kbc_irq, timer_irq, mouse_irq);
           state = STATE_MENU; // After game, return to menu
       }
+  }
+
+  if (mouse_disable_info() != OK || kbc_flush_out_buffer() != OK) {
+    printf("Error disabling the mouse\n");
+    return ERROR;
   }
 
   if (kbc_unsubscribe_int() != OK) {

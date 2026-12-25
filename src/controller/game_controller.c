@@ -114,7 +114,14 @@ void check_input(GameState *game_state) {
   }
 }
 
-void game_loop(int8_t kbd_irq, int8_t timer_irq, GameConfig *config, GameState *game_state) {
+// Reads a key that arrived as the round ended. A byte left in the KBC output
+// buffer would block both the keyboard and the mouse.
+static void discard_key(bool key_arrived) {
+  if (key_arrived)
+    kbc_ih();
+}
+
+void game_loop(int8_t kbd_irq, int8_t timer_irq, int8_t mouse_irq, GameConfig *config, GameState *game_state) {
 
   int r;
   message msg;
@@ -139,6 +146,10 @@ void game_loop(int8_t kbd_irq, int8_t timer_irq, GameConfig *config, GameState *
     if (is_ipc_notify(ipc_status)) {
       switch (_ENDPOINT_P(msg.m_source)) {
         case HARDWARE:
+          if (msg.m_notify.interrupts & mouse_irq) {
+            mouse_update();
+          }
+
           if (msg.m_notify.interrupts & timer_irq) {
             refresh_frame_buffer();
             timer_int_handler();
@@ -149,12 +160,14 @@ void game_loop(int8_t kbd_irq, int8_t timer_irq, GameConfig *config, GameState *
             if (timer == config->seconds_per_round) {
               game_state->time_taken = timer;
               game_state->lost = true;
+              discard_key(msg.m_notify.interrupts & kbd_irq);
               return;
             }
             if (game_state->current_word_index >= game_state->word_count) {
               printf("Game finished, no more words to process.\n");
               game_state->time_taken = timer;
               game_state->lost = false;
+              discard_key(msg.m_notify.interrupts & kbd_irq);
               return;
             }
           }
@@ -230,7 +243,7 @@ void game_loop(int8_t kbd_irq, int8_t timer_irq, GameConfig *config, GameState *
   }
 }
 
-void end_game(GameState *game_state, GameConfig *config, int8_t kbd_irq, int8_t timer_irq) {
+void end_game(GameState *game_state, GameConfig *config, int8_t kbd_irq, int8_t timer_irq, int8_t mouse_irq) {
 
   int r;
   message msg;
@@ -258,6 +271,10 @@ void end_game(GameState *game_state, GameConfig *config, int8_t kbd_irq, int8_t 
     if (is_ipc_notify(ipc_status)) {
       switch (_ENDPOINT_P(msg.m_source)) {
         case HARDWARE:
+          if (msg.m_notify.interrupts & mouse_irq) {
+            mouse_update();
+          }
+
           if (msg.m_notify.interrupts & timer_irq) {
             refresh_frame_buffer();
             timer_int_handler();
@@ -267,7 +284,7 @@ void end_game(GameState *game_state, GameConfig *config, int8_t kbd_irq, int8_t 
             }
             if (timer == TIMEOUT) {
               game_state->time_taken = timer;
-
+              discard_key(msg.m_notify.interrupts & kbd_irq);
               return;
             }
           }
