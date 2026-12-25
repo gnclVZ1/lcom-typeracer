@@ -1,0 +1,6 @@
+output.txt
+trace.txt
+.gdbinit
+*.o
+proj
+core.*
